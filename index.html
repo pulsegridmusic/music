@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseGridMusic — Música, Playlists y Planes</title>
+  <link rel="icon" type="image/jpeg" href="logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="ytm-app">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="menuToggleBtn" class="icon-btn" type="button" aria-label="Menú">☰</button>
+        <div id="homeLogoBtn" class="brand">
+          <img src="logo.jpg" alt="PulseGridMusic" class="brand-logo-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;" />
+          <span>Pulse<span>GridMusic</span></span>
+        </div>
+      </div>
+
+      <div id="searchBoxWrap" class="search-box">
+        <span>🔍</span>
+        <input id="searchInput" type="text" placeholder="Buscar música, video o artista..." autocomplete="off" />
+      </div>
+
+      <div class="upload-actions">
+        <button id="openPlansTopBtn" class="plan-top-btn" type="button">Planes</button>
+        <button id="sessionBtn" class="session-btn" type="button">
+          <img id="topProfileAvatar" src="logo.jpg" class="hidden" alt="Perfil" style="width:20px;height:20px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;" />
+          <span id="sessionBtnText">Invitado · Básico Activo</span>
+        </button>
+        <div id="proUploadControls" class="pro-upload-controls hidden">
+          <label for="musicFileInput" class="upload-btn music-upload">+ Música</label>
+          <input id="musicFileInput" type="file" accept="audio/*" multiple hidden />
+          <label for="videoFileInput" class="upload-btn video-upload">+ Video</label>
+          <input id="videoFileInput" type="file" accept="video/*" multiple hidden />
+        </div>
+        <input id="attachVideoInput" type="file" accept="video/*" hidden />
+      </div>
+    </header>
+
+    <!-- Subpantalla Crear Cuenta / Iniciar Sesión (dentro de la misma APK) -->
+    <div id="authSheetModal" class="modal-backdrop hidden" style="z-index:85;">
+      <div class="modal-card" style="max-width:420px;gap:14px;">
+        <div class="modal-head" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="logo.jpg" alt="Logo PulseGridMusic" style="width:32px;height:32px;border-radius:50%;object-fit:cover;" />
+            <h3 id="authSheetTitle">Crear cuenta</h3>
+          </div>
+          <button id="closeAuthSheetBtn" class="modal-btn cancel" type="button">✕</button>
+        </div>
+
+        <div style="display:flex;gap:8px;">
+          <button id="tabRegisterBtn" class="chip active" type="button" style="flex:1;text-align:center;">Crear cuenta</button>
+          <button id="tabLoginBtn" class="chip" type="button" style="flex:1;text-align:center;">Iniciar sesión</button>
+        </div>
+
+        <div class="field-group">
+          <label for="authEmailInput">CORREO:</label>
+          <input id="authEmailInput" type="email" placeholder="tucorreo@gmail.com" autocomplete="email" />
+        </div>
+
+        <div class="field-group">
+          <label for="authPasswordInput">CONTRASEÑA:</label>
+          <input id="authPasswordInput" type="password" placeholder="Mínimo 6 caracteres..." autocomplete="current-password" />
+        </div>
+
+        <div id="authNoticeBox" class="hidden" style="background:#142614;border:1px solid #39ff14;color:#d8ffd8;padding:10px 12px;border-radius:10px;font-size:0.84rem;line-height:1.45;"></div>
+        <div id="authErrorBox" style="color:#ff8fa3;font-size:0.84rem;font-weight:700;min-height:18px;"></div>
+
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button id="resendVerifyBtn" class="modal-btn cancel hidden" type="button">Reenviar link</button>
+          <button id="submitAuthBtn" class="modal-btn confirm" type="button" style="flex:1;">
+            Crear cuenta
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Perfil de Usuario -->
+    <div id="userProfileSheetModal" class="modal-backdrop hidden" style="z-index:86;">
+      <div class="modal-card" style="max-width:420px;gap:14px;">
+        <div class="modal-head" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="logo.jpg" alt="Logo PulseGridMusic" style="width:32px;height:32px;border-radius:50%;object-fit:cover;" />
+            <h3>Perfil de Usuario</h3>
+          </div>
+          <button id="closeProfileSheetBtn" class="modal-btn cancel" type="button">✕</button>
+        </div>
+
+        <div class="field-group">
+          <label for="profileEmailField">CORREO:</label>
+          <input id="profileEmailField" type="text" readonly />
+        </div>
+
+        <div class="field-group">
+          <label for="profileUsernameField">USUARIO:</label>
+          <input id="profileUsernameField" type="text" placeholder="Escribe tu nombre de usuario..." />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+            <small id="profileUsernameHint" style="color:var(--muted);font-size:0.78rem;">DEBE CREARLO</small>
+            <button id="saveProfileUsernameBtn" class="modal-btn confirm" type="button" style="padding:6px 12px;font-size:0.8rem;">
+              Guardar usuario
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="profileActiveSessionField">ULTIMA SECIONN ACTIVA:</label>
+          <input id="profileActiveSessionField" type="text" value="00:00:00" readonly />
+        </div>
+
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button id="profileLogoutBtn" class="modal-btn cancel" type="button">Cerrar sesión</button>
+          <button id="closeProfileSheetActionBtn" class="modal-btn confirm" type="button">Aceptar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Subida -->
+    <div id="uploadModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modalTitle">Subir a la nube</h3>
+          <span id="uploadQueueCounter">1 de 1</span>
+        </div>
+
+        <div id="duplicateWarning" class="dup-warning hidden">
+          Ya existe un elemento con este nombre o archivo en tu biblioteca.
+        </div>
+
+        <div class="field-group">
+          <label id="labelTrackName" for="inputTrackName">NOMBRE DE LA MUSICA:</label>
+          <input id="inputTrackName" type="text" placeholder="Escribe el nombre..." />
+        </div>
+
+        <div class="field-group">
+          <label for="inputAuthorName">AUTOR O ARTISTA (OPCIONAL):</label>
+          <input id="inputAuthorName" type="text" placeholder="Ej. DJ / Artista..." />
+        </div>
+
+        <div id="uploadProgressWrap" class="upload-progress-wrap hidden">
+          <div class="upload-progress-meta">
+            <span id="uploadProgressText">Preparando subida...</span>
+            <span id="uploadProgressPercent">0%</span>
+          </div>
+          <div class="upload-progress-track">
+            <div id="uploadProgressFill" class="upload-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="cancelUploadBtn" class="modal-btn cancel" type="button">Cancelar</button>
+          <button id="confirmUploadBtn" class="modal-btn confirm" type="button">Subir a la nube</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Planes y Suscripción -->
+    <div id="plansModal" class="modal-backdrop hidden">
+      <div class="modal-card plans-card">
+        <div class="modal-head">
+          <h3>Planes y Suscripción — PulseGridMusic</h3>
+          <button id="closePlansBtn" class="modal-btn cancel" type="button">✕</button>
+        </div>
+
+        <!-- Perfil de Usuario en Suscripción -->
+        <div id="userProfileCard" class="session-banner" style="display:flex;align-items:center;gap:12px;">
+          <img id="planProfileAvatar" src="logo.jpg" class="hidden" alt="Logo de perfil" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #39ff14;flex-shrink:0;" />
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <strong id="planProfileName">Cuenta no iniciada</strong>
+            <span id="planProfileEmail" style="font-size:0.8rem;color:var(--muted);">Crea una cuenta o inicia sesión para mostrar tu perfil</span>
+          </div>
+        </div>
+
+        <div id="sessionStatusBanner" class="session-banner"></div>
+
+        <div class="plans-grid">
+          <div class="plan-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="plan-badge">PLAN BÁSICO</div>
+              <span id="basicPlanStatusBadge" style="background:#162b16;color:#39ff14;border:1px solid #39ff14;padding:3px 9px;border-radius:999px;font-size:0.75rem;font-weight:800;">
+                ACTIVO
+              </span>
+            </div>
+            <h4>Gratuito</h4>
+            <ul class="plan-list">
+              <li>1. Música y video sin anuncio</li>
+              <li>2. Sin límite de escuchar música</li>
+              <li>3. Nada de pago</li>
+              <li>Modo invitado: 15 min de prueba; luego pausa de 5 a 10 seg e invita a iniciar sesión</li>
+            </ul>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+              <button id="openAuthFromPlanBtn" class="modal-btn cancel full-w" type="button">
+                Crear cuenta / Iniciar sesión
+              </button>
+              <button id="logoutSessionBtn" class="modal-btn cancel full-w hidden" type="button">
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
+
+          <div class="plan-box pro">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="plan-badge pro-badge">PLAN PRO <span class="pro-check">✔</span></div>
+              <span id="proPlanStatusBadge" style="background:#262626;color:#cccccc;border:1px solid #444;padding:3px 9px;border-radius:999px;font-size:0.75rem;font-weight:700;">
+                NO ACTIVO
+              </span>
+            </div>
+            <h4>Acceso Completo (1 Mes o 1 Año)</h4>
+            <ul class="plan-list">
+              <li>1. Descarga música para escuchar sin conexión</li>
+              <li>2. Obtén un logo de verificación exclusivo</li>
+              <li>3. Subir música y video</li>
+            </ul>
+            <div class="payment-box">
+              <strong>Método de pago:</strong>
+              <span>WhatsApp: <strong>0980902078</strong></span>
+            </div>
+            <a
+              id="whatsappPayLink"
+              class="modal-btn confirm full-w wa-link"
+              href="https://wa.me/593980902078?text=Hola%2C%20quiero%20activar%20el%20Plan%20Pro%20en%20PulseGridMusic"
+              target="_blank"
+              rel="noopener"
+            >
+              Pagar por WhatsApp (0980902078)
+            </a>
+            <button id="activateProDemoBtn" class="modal-btn cancel full-w" type="button">
+              Canjear Código de Activación Pro
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Interrupción 5 a 10 seg tras 15 min en invitado -->
+    <div id="guestBreakModal" class="modal-backdrop hidden">
+      <div class="modal-card break-card">
+        <h3>Prueba de invitado (15 min) finalizada</h3>
+        <p id="guestBreakText" class="break-desc">
+          Pausa de cortesía para evitar más interrupciones: crea una cuenta o inicia sesión.
+        </p>
+        <div id="guestCountdownBadge" class="countdown-pill">Continuando en 8s...</div>
+        <div class="modal-actions">
+          <button id="breakOpenAuthBtn" class="modal-btn confirm" type="button">
+            Crear cuenta / Iniciar sesión
+          </button>
+          <button id="breakCloseBtn" class="modal-btn cancel" type="button" disabled>
+            Esperar...
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subpantalla Canjear Código de Activación Pro -->
+    <div id="redeemProModal" class="modal-backdrop hidden" style="z-index:88;">
+      <div class="modal-card" style="max-width:410px;gap:14px;">
+        <div class="modal-head" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="logo.jpg" alt="Logo PulseGridMusic" style="width:32px;height:32px;border-radius:50%;object-fit:cover;" />
+            <h3>Canjear Código Pro</h3>
+          </div>
+          <button id="closeRedeemProBtn" class="modal-btn cancel" type="button">✕</button>
+        </div>
+
+        <div class="field-group">
+          <label for="redeemCodeInput">CODIGO DE ACTIVACION:</label>
+          <input
+            id="redeemCodeInput"
+            type="text"
+            placeholder="Escribe tu código aquí..."
+            autocomplete="off"
+            style="text-transform:uppercase;"
+          />
+        </div>
+
+        <div
+          id="redeemStatusBox"
+          class="hidden"
+          style="padding:10px 12px;border-radius:10px;font-size:0.86rem;font-weight:800;text-align:center;"
+        ></div>
+
+        <div class="modal-actions">
+          <button id="cancelRedeemProBtn" class="modal-btn cancel" type="button">Cancelar</button>
+          <button id="confirmRedeemProBtn" class="modal-btn confirm" type="button">Verificar código</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Body Layout -->
+    <div class="body-layout">
+      <aside id="sidebar" class="sidebar">
+        <button class="nav-link active" type="button" data-view="home" data-filter="all">Inicio</button>
+        <button class="nav-link" type="button" data-view="home" data-filter="audio">Música</button>
+        <button class="nav-link" type="button" data-view="home" data-filter="video">Videos</button>
+        <button class="nav-link" type="button" data-view="library">Biblioteca</button>
+        <button class="nav-link" type="button" data-view="player">Reproductor</button>
+        <button id="openPlansSidebarBtn" class="nav-link pro-nav" type="button">Planes (Básico / Pro)</button>
+        <a href="admin.html" class="nav-link" style="text-decoration:none;">Admin</a>
+      </aside>
+
+      <main class="main-area">
+        <!-- Vista Inicio -->
+        <section id="homeView" class="view active">
+          <div class="chips-bar">
+            <button class="chip active" type="button" data-filter="all">Todo</button>
+            <button class="chip" type="button" data-filter="audio">Música</button>
+            <button class="chip" type="button" data-filter="video">Videos</button>
+            <button id="chipOpenLibrary" class="chip" type="button">Biblioteca</button>
+            <button id="chipOpenPlans" class="chip" type="button">Plan Básico / Pro</button>
+          </div>
+
+          <div class="section-top">
+            <h2 id="sectionHeading">Tu colección</h2>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button id="playAllQuickBtn" class="quick-play-all" type="button">▶ Reproducir todo</button>
+              <span id="homeCount">0 elementos</span>
+            </div>
+          </div>
+
+          <div id="cardsGrid" class="cards-grid"></div>
+
+          <div class="quick-pick-section">
+            <div class="section-top">
+              <h2>Selección rápida</h2>
+            </div>
+            <div id="quickPickList" class="quick-pick-list"></div>
+          </div>
+        </section>
+
+        <!-- Vista Biblioteca -->
+        <section id="libraryView" class="view">
+          <div class="section-top">
+            <h2>Tu Biblioteca</h2>
+            <div class="lib-actions">
+              <button id="createPlaylistBtn" class="modal-btn confirm" type="button">+ Nueva playlist</button>
+            </div>
+          </div>
+
+          <div class="lib-create-row">
+            <input id="newPlaylistInput" type="text" placeholder="Nombre de tu playlist personalizada..." />
+          </div>
+
+          <div class="library-tabs">
+            <button id="libTabLiked" class="chip active" type="button">Me gusta</button>
+            <button id="libTabPlaylists" class="chip" type="button">Playlists</button>
+            <button id="libTabOffline" class="chip" type="button">Sin conexión (Pro)</button>
+          </div>
+
+          <div id="playlistsBar" class="playlists-bar hidden"></div>
+          <div id="libraryItemsGrid" class="cards-grid"></div>
+        </section>
+
+        <!-- Vista Reproductor -->
+        <section id="playerView" class="view">
+          <div class="mobile-player-header">
+            <button id="backHomeBtn" class="mobile-down-btn" type="button" aria-label="Bajar reproductor">⌄</button>
+            <div class="mobile-mode-pill">
+              <button id="pillAudioMode" class="mode-pill-btn active" type="button" title="Modo música">♪</button>
+              <button id="pillVideoMode" class="mode-pill-btn" type="button" title="Modo video">▶</button>
+            </div>
+            <button id="toggleVisualBtn" class="mobile-down-btn hidden" type="button" title="Alternar carátula y video">⇄</button>
+          </div>
+
+          <div class="player-stage-grid">
+            <div class="stage-left">
+              <div id="mediaBox" class="media-box">
+                <video id="videoPlayer" playsinline preload="metadata"></video>
+                <div id="musicArtwork" class="music-artwork">
+                  <img src="logo.jpg" alt="Carátula" style="width:76px;height:76px;border-radius:50%;object-fit:cover;margin-bottom:10px;border:2px solid #39ff14;" />
+                  <div class="disc-icon">♪</div>
+                  <div id="eqRow" class="eq-row"></div>
+                </div>
+                <button id="fsBtn" class="fs-btn hidden" type="button" title="Pantalla completa">⛶</button>
+              </div>
+
+              <div class="now-playing-banner">
+                <div class="now-title-row">
+                  <h1 id="nowTitle">Selecciona un archivo</h1>
+                  <button id="playerLikeBtn" class="like-pill-btn" type="button">♡ Me gusta</button>
+                  <button id="playerDownloadBtn" class="dl-pill-btn" type="button">⬇ Descargar</button>
+                </div>
+                <p id="nowArtist"></p>
+              </div>
+            </div>
+
+            <aside class="up-next-panel">
+              <div class="up-next-head">
+                <span class="up-next-label">A CONTINUACIÓN</span>
+                <p id="upNextSubtitle">Tu biblioteca</p>
+              </div>
+              <div id="upNextList" class="up-next-list"></div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Barra Inferior -->
+    <footer class="bottom-player">
+      <div class="scrubber-wrap">
+        <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" />
+      </div>
+
+      <div class="mobile-time-row">
+        <span id="curTime">0:00</span>
+        <span id="durTime">0:00</span>
+      </div>
+
+      <div class="bottom-inner">
+        <div class="b-left">
+          <button id="shuffleBtn" class="b-ctrl b-mode" type="button" title="Aleatorio">⇄</button>
+          <button id="prevBtn" class="b-ctrl" type="button" title="Anterior">⏮</button>
+          <button id="playBtn" class="b-ctrl b-play" type="button" title="Reproducir / Pausar">▶</button>
+          <button id="nextBtn" class="b-ctrl" type="button" title="Siguiente">⏭</button>
+          <button id="loopBtn" class="b-ctrl b-mode" type="button" title="Repetir">↻</button>
+        </div>
+
+        <div id="openPlayerFromBar" class="b-center" title="Abrir reproductor">
+          <div id="bThumb" class="b-thumb">♪</div>
+          <div class="b-meta">
+            <strong id="bTitle">Sin reproducción</strong>
+            <span id="bType"></span>
+          </div>
+        </div>
+
+        <div class="b-right">
+          <div class="b-vol">
+            <span>🔊</span>
+            <input id="volBar" type="range" min="0" max="1" step="0.01" value="0.9" />
+          </div>
+        </div>
+      </div>
+
+      <nav class="mobile-tabbar" aria-label="Navegación móvil">
+        <button class="m-tab active" type="button" data-tab="home">
+          <span>⌂</span>
+          <small>Inicio</small>
+        </button>
+        <button class="m-tab" type="button" data-tab="library">
+          <span>♫</span>
+          <small>Biblioteca</small>
+        </button>
+        <button class="m-tab" type="button" data-tab="plans">
+          <span>★</span>
+          <small>Planes</small>
+        </button>
+        <button class="m-tab" type="button" data-tab="search">
+          <span>⌕</span>
+          <small>Buscar</small>
+        </button>
+      </nav>
+    </footer>
+
+    <audio id="audioPlayer" preload="metadata"></audio>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

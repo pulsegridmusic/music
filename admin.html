@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Códigos Pro PulseGridMusic</title>
+  <link rel="icon" type="image/jpeg" href="logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    .admin-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .admin-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #141414;
+      border: 1px solid #262626;
+      padding: 14px 16px;
+      border-radius: 14px;
+    }
+    .admin-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .admin-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .admin-card {
+      background: #141414;
+      border: 1px solid #262626;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .admin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .code-row {
+      background: #101010;
+      border: 1px solid #242424;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .code-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .badge-ok {
+      background: #142614;
+      color: #39ff14;
+      border: 1px solid #39ff14;
+    }
+    .badge-used {
+      background: #2b1217;
+      color: #ff6b81;
+      border: 1px solid #ff3b5c;
+    }
+    .redeem-log {
+      background: #171717;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      color: #cccccc;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-wrap">
+    <header class="admin-top">
+      <div class="admin-brand">
+        <img src="logo.jpg" alt="PulseGridMusic" />
+        <div>
+          <h2 style="margin:0;font-size:1.15rem;">Panel Admin — Códigos Pro</h2>
+          <small style="color:var(--muted);">Los códigos creados no se pueden eliminar</small>
+        </div>
+      </div>
+      <a href="index.html" class="modal-btn cancel" style="text-decoration:none;">← Volver a PulseGridMusic</a>
+    </header>
+
+    <section class="admin-card">
+      <h3 style="margin:0;">Crear código de activación</h3>
+      <div class="admin-grid">
+        <div class="field-group">
+          <label for="customCodeInput">CÓDIGO (OPCIONAL):</label>
+          <input id="customCodeInput" type="text" placeholder="Ej. PRO30DIAS (auto si vacío)" style="text-transform:uppercase;" />
+        </div>
+
+        <div class="field-group">
+          <label for="planDurationSelect">DURACIÓN:</label>
+          <select id="planDurationSelect" class="modal-btn cancel" style="width:100%;text-align:left;">
+            <option value="30">1 Mes (30 días)</option>
+            <option value="365">1 Año (365 días)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="usageModeSelect">TIPO DE USO:</label>
+          <select id="usageModeSelect" class="modal-btn cancel" style="width:100%;text-align:left;">
+            <option value="single">Un solo uso (1 canje)</option>
+            <option value="multi">Varios usos (límite definido)</option>
+            <option value="unlimited">Varios usos (ilimitado)</option>
+          </select>
+        </div>
+
+        <div id="maxUsesGroup" class="field-group hidden">
+          <label for="maxUsesInput">CANTIDAD DE USOS:</label>
+          <input id="maxUsesInput" type="number" min="2" max="9999" value="5" />
+        </div>
+      </div>
+
+      <div>
+        <button id="generateCodeBtn" class="modal-btn confirm" type="button">Generar código</button>
+      </div>
+    </section>
+
+    <section class="admin-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">Códigos registrados y quién los canjeó</h3>
+        <span id="codesSummaryText" style="font-size:0.85rem;color:var(--muted);">0 códigos</span>
+      </div>
+      <div id="codesListContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+  </div>
+
+  <script>
+    const CODES_KEY = "pulsegrid_activation_codes_v1";
+    const FIRESTORE_COLLECTION = "pulsegrid";
+    const FIRESTORE_CODES_DOC = "activation_codes";
+
+    let firestoreDb = null;
+    if (window.firebase && firebase.apps.length) {
+      firestoreDb = firebase.firestore();
+    }
+
+    const customCodeInput = document.getElementById("customCodeInput");
+    const planDurationSelect = document.getElementById("planDurationSelect");
+    const usageModeSelect = document.getElementById("usageModeSelect");
+    const maxUsesGroup = document.getElementById("maxUsesGroup");
+    const maxUsesInput = document.getElementById("maxUsesInput");
+    const generateCodeBtn = document.getElementById("generateCodeBtn");
+    const codesListContainer = document.getElementById("codesListContainer");
+    const codesSummaryText = document.getElementById("codesSummaryText");
+
+    function loadCodesMap() {
+      try {
+        return JSON.parse(localStorage.getItem(CODES_KEY) || "{}");
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveCodesMap(map) {
+      localStorage.setItem(CODES_KEY, JSON.stringify(map));
+      if (firestoreDb) {
+        firestoreDb
+          .collection(FIRESTORE_COLLECTION)
+          .doc(FIRESTORE_CODES_DOC)
+          .set({ codes: map, updatedAt: Date.now() }, { merge: true })
+          .catch(() => {});
+      }
+    }
+
+    function randomCodeText() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "PGM-";
+      for (let i = 0; i < 6; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function isCodeExhausted(entry) {
+      if (!entry) return true;
+      if (entry.usageMode === "unlimited") return false;
+      const maxUses = Number(entry.maxUses || 1);
+      const usedCount = Number(entry.usedCount || (entry.used ? 1 : 0));
+      return usedCount >= maxUses;
+    }
+
+    function renderCodesList() {
+      const map = loadCodesMap();
+      const entries = Object.entries(map).reverse();
+      codesSummaryText.textContent = `${entries.length} ${entries.length === 1 ? "código" : "códigos"}`;
+      codesListContainer.innerHTML = "";
+
+      if (!entries.length) {
+        codesListContainer.innerHTML =
+          '<p style="color:var(--muted);font-size:0.9rem;">Aún no has creado códigos.</p>';
+        return;
+      }
+
+      entries.forEach(([code, entry]) => {
+        const exhausted = isCodeExhausted(entry);
+        const usedCount = Number(entry.usedCount || (entry.used ? 1 : 0));
+        const modeText =
+          entry.usageMode === "unlimited"
+            ? "Varios usos (ilimitado)"
+            : entry.usageMode === "multi"
+            ? `Varios usos (${usedCount}/${entry.maxUses || 1})`
+            : `Un solo uso (${usedCount}/1)`;
+
+        const redemptions = Array.isArray(entry.redemptions) ? entry.redemptions : [];
+        const logHtml = redemptions.length
+          ? redemptions
+              .map(
+                (r) =>
+                  `<div>• <strong>${r.user || "Usuario"}</strong> (${r.email || "sin correo"}) — ${
+                    r.date ? new Date(r.date).toLocaleString() : ""
+                  }</div>`
+              )
+              .join("")
+          : "<div>Aún no ha sido canjeado por ningún usuario.</div>";
+
+        const row = document.createElement("div");
+        row.className = "code-row";
+        row.innerHTML = `
+          <div class="code-head">
+            <div>
+              <strong style="font-size:1rem;letter-spacing:0.5px;">${code}</strong>
+              <span style="margin-left:8px;font-size:0.82rem;color:var(--muted);">${entry.label || "1 Mes"} · ${modeText}</span>
+            </div>
+            <span class="badge-pill ${exhausted ? "badge-used" : "badge-ok"}">
+              ${exhausted ? "AGOTADO" : "DISPONIBLE"}
+            </span>
+          </div>
+          <div class="redeem-log">
+            <strong style="color:#ffffff;">Canjeado por:</strong>
+            ${logHtml}
+          </div>
+        `;
+        codesListContainer.appendChild(row);
+      });
+    }
+
+    usageModeSelect.addEventListener("change", () => {
+      maxUsesGroup.classList.toggle("hidden", usageModeSelect.value !== "multi");
+    });
+
+    generateCodeBtn.addEventListener("click", () => {
+      const map = loadCodesMap();
+      const typed = (customCodeInput.value || "").trim().toUpperCase().replace(/\s+/g, "");
+      const code = typed || randomCodeText();
+
+      if (map[code]) {
+        alert("Ese código ya existe. Los códigos no se pueden eliminar ni sobrescribir.");
+        return;
+      }
+
+      const days = Number(planDurationSelect.value) === 365 ? 365 : 30;
+      const label = days === 365 ? "1 Año" : "1 Mes";
+      const usageMode = usageModeSelect.value;
+      const maxUses =
+        usageMode === "single"
+          ? 1
+          : usageMode === "multi"
+          ? Math.max(2, Number(maxUsesInput.value) || 2)
+          : null;
+
+      map[code] = {
+        code,
+        days,
+        duration: days === 365 ? "1y" : "1m",
+        label,
+        usageMode,
+        maxUses,
+        usedCount: 0,
+        used: false,
+        redemptions: [],
+        createdAt: Date.now()
+      };
+
+      saveCodesMap(map);
+      customCodeInput.value = "";
+      renderCodesList();
+    });
+
+    renderCodesList();
+  </script>
+</body>
+</html>
